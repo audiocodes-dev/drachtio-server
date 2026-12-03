@@ -1,35 +1,39 @@
-FROM debian:trixie-slim AS build
-RUN apt-get update \
+# The build stage runs on the build host and cross-compiles for the
+# target, so a multi-platform build does not run the compiler under QEMU.
+FROM --platform=$BUILDPLATFORM debian:trixie-slim AS build
+ARG TARGETARCH
+RUN dpkg --add-architecture $TARGETARCH \
+  && apt-get update \
   && apt-get install -y --no-install-recommends \
     autoconf \
     automake \
     build-essential \
     ca-certificates \
     cmake \
+    crossbuild-essential-$TARGETARCH \
     curl \
-    g++ \
-    gcc \
     git \
     jq \
-    libboost-filesystem1.88-dev \
-    libboost-log1.88-dev \
-    libboost-thread1.88-dev \
-    libcurl4-openssl-dev \
-    libgoogle-perftools-dev \
-    libhiredis-dev \
-    libjansson-dev \
-    libssl-dev \
     libtool \
     libtool-bin \
     make \
-    zlib1g-dev
+    libboost-filesystem1.88-dev:$TARGETARCH \
+    libboost-log1.88-dev:$TARGETARCH \
+    libboost-thread1.88-dev:$TARGETARCH \
+    libcurl4-openssl-dev:$TARGETARCH \
+    libgoogle-perftools-dev:$TARGETARCH \
+    libhiredis-dev:$TARGETARCH \
+    libjansson-dev:$TARGETARCH \
+    libssl-dev:$TARGETARCH \
+    zlib1g-dev:$TARGETARCH
 
 WORKDIR /usr/local/src/drachtio-server
 COPY . .
 RUN ./bootstrap.sh
 WORKDIR /usr/local/src/drachtio-server/build
 ARG MYVERSION=1.0.0
-RUN ../configure --enable-tcmalloc=yes CPPFLAGS='-DNDEBUG' CXXFLAGS='-O2'
+RUN ../configure --host=$(dpkg-architecture -a $TARGETARCH -qDEB_HOST_GNU_TYPE) \
+  --enable-tcmalloc=yes CPPFLAGS='-DNDEBUG' CXXFLAGS='-O2'
 RUN make -j$(nproc) MYVERSION=${MYVERSION}
 
 FROM debian:trixie-slim

@@ -8,3 +8,7 @@ build-docker.sh
 *.la
 **/build
 **/.deps
+*.a
+**/.libs
+**/config.status
+**/config.log
